@@ -14,7 +14,7 @@ typedef enum {
     LED_MODE_ONLY24, /* centre strip (side view) white */
     LED_MODE_KEYS,   /* a held key lights its own LED (not on a key at the moment) */
     LED_MODE_CTEST,  /* solution C check: side views red 0x40, 2121 green PWM 64 */
-    LED_MODE_GAIN,   /* current measurement: 2121 red only, PWM 256, gain 0/1/7/15 (F5 again) */
+    LED_MODE_GAIN,   /* current measurement: one colour of one LED type at a time (F5 again -> next) */
 } led_mode_t;
 
 typedef struct {
@@ -26,6 +26,8 @@ typedef struct {
     uint32_t change;
     int gap_us;    /* LOW gap between side view and 2121 data (parallel wiring) */
     bool parallel; /* wiring from menuconfig */
+    int meas_step;       /* current measurement step 1..18 */
+    char meas_label[32]; /* e.g. "2121 ROT GAIN 7 PWM 256" */
     bool three_stage; /* parallel: F7-F9 re-sent right after the side views */
 } led_status_t;
 
@@ -35,3 +37,4 @@ esp_err_t leds_init(int gpio);
 void leds_on_key(int f, bool down);
 void leds_get(led_status_t *st);
 const char *leds_mode_name(led_mode_t m);
+void leds_meas_label(char *buf, int len);
