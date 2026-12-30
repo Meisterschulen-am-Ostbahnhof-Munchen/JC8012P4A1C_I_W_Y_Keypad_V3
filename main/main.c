@@ -15,7 +15,7 @@
  * Every accepted press/release is logged with OUT/IN and GPIOs.
  *
  * The keys also drive the LED chain test (leds.c, needs 5 V at J2): F1 chase, F2/F3/F4
- * red/green/blue, F5 current test (each press: next colour / gain / side view value, 18 steps), F6 only centre strip, F7/F9 gap -/+ (parallel wiring),
+ * red/green/blue, F5 current test (each press: next colour / gain / side view value, 19 steps, the last one all 18 LEDs full white at gain 7), F6 only centre strip, F7/F9 gap -/+ (parallel wiring),
  * F8 C-test colours (side views red, key LEDs green), F10/F11 brightness -/+, F12 off
  * (F12 again while off: 2-stage / 3-stage frame). Brightness is capped low.
  *
@@ -346,7 +346,7 @@ static void draw_screen(void)
         draw_text(548, TILE_TOP + 8 + i * 48, 2, help_mode[i] == ls.mode ? COL_PRESSED : COL_TEXT, help[i]);
     }
     int bx = ls.mode == LED_MODE_GAIN
-                 ? draw_textf(30, 772, 2, COL_PRESSED, "STROMMESSUNG %d/18: %s", ls.meas_step, ls.meas_label)
+                 ? draw_textf(30, 772, 2, COL_PRESSED, "STROMMESSUNG %d/%d: %s", ls.meas_step, ls.meas_total, ls.meas_label)
                  : draw_textf(30, 772, 2, COL_TEXT, "LED %s  GAIN %d  2121 PWM %d/4095  SEITE %d/255",
                               leds_mode_name(ls.mode), ls.gain, ls.pwm48, ls.val24);
     draw_textf(548, TILE_TOP + 8 + 7 * 48 + 22, 2, COL_PRESSED, ls.parallel ? "PAUSE %d US %s" : "SERIELL", ls.gap_us,

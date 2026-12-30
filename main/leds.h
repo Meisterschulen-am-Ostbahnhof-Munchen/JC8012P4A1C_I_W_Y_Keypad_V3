@@ -26,7 +26,8 @@ typedef struct {
     uint32_t change;
     int gap_us;    /* LOW gap between side view and 2121 data (parallel wiring) */
     bool parallel; /* wiring from menuconfig */
-    int meas_step;       /* current measurement step 1..18 */
+    int meas_step;       /* current measurement step, 1-based */
+    int meas_total;
     char meas_label[32]; /* e.g. "2121 ROT GAIN 7 PWM 256" */
     bool three_stage; /* parallel: F7-F9 re-sent right after the side views */
 } led_status_t;

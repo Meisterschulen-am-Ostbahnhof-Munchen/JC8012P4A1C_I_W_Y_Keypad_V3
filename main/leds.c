@@ -66,13 +66,14 @@ static const char *TAG = "leds";
  * gain 0/1/7/15, then the side views (no gain) at 16 and 32 of 255. */
 typedef struct {
     bool side;
-    uint8_t color; /* 0 red, 1 green, 2 blue */
+    uint8_t color; /* 0 red, 1 green, 2 blue, 3 = all 18 LEDs full white */
     uint8_t level; /* 2121: gain, side view: value */
 } meas_step_t;
 static const meas_step_t s_meas[] = {
     {0, 0, 0}, {0, 0, 1}, {0, 0, 7}, {0, 0, 15}, {0, 1, 0}, {0, 1, 1}, {0, 1, 7}, {0, 1, 15},
     {0, 2, 0}, {0, 2, 1}, {0, 2, 7}, {0, 2, 15}, {1, 0, 16}, {1, 0, 32}, {1, 1, 16}, {1, 1, 32},
     {1, 2, 16}, {1, 2, 32},
+    {0, 3, 7}, /* all 18 white: 2121 gain 7 at PWM 4095, side views 255 (~0.45 A expected) */
 };
 #define NUM_MEAS (int)(sizeof(s_meas) / sizeof(s_meas[0]))
 static int s_meas_idx;
@@ -151,8 +152,8 @@ static void build_bytes(uint8_t *b48, uint8_t *b24)
         case LED_MODE_CTEST: c = i < NUM_48 ? green : red; break;
         case LED_MODE_GAIN: {
             const meas_step_t *m = &s_meas[s_meas_idx];
-            rgb_on_t col = m->color == 0 ? red : m->color == 1 ? green : blue;
-            c = (m->side ? i >= NUM_48 : i < NUM_48) ? col : off;
+            rgb_on_t col = m->color == 0 ? red : m->color == 1 ? green : m->color == 2 ? blue : white;
+            c = m->color == 3 || (m->side ? i >= NUM_48 : i < NUM_48) ? col : off;
             break;
         }
         case LED_MODE_KEYS:
@@ -166,10 +167,12 @@ static void build_bytes(uint8_t *b48, uint8_t *b24)
         }
         if (i < NUM_48) {
             put48(b48 + i * 6, c, s_gain,
-                  s_mode == LED_MODE_CTEST ? CTEST_2121_GREEN : s_mode == LED_MODE_GAIN ? GAIN_TEST_PWM : pwm);
+                  s_mode == LED_MODE_CTEST ? CTEST_2121_GREEN
+                  : s_mode == LED_MODE_GAIN ? (s_meas[s_meas_idx].color == 3 ? 4095 : GAIN_TEST_PWM)
+                                            : pwm);
         } else {
             int v = s_mode == LED_MODE_CTEST  ? CTEST_SIDE_RED
-                    : s_mode == LED_MODE_GAIN ? s_meas[s_meas_idx].level
+                    : s_mode == LED_MODE_GAIN ? (s_meas[s_meas_idx].color == 3 ? 255 : s_meas[s_meas_idx].level)
                                               : val;
             put24(b24 + (i - NUM_48) * 3, c.r ? v : 0, c.g ? v : 0, c.b ? v : 0);
         }
@@ -352,7 +355,9 @@ void leds_meas_label(char *buf, int len)
 {
     static const char *col[] = {"ROT", "GRUEN", "BLAU"};
     const meas_step_t *m = &s_meas[s_meas_idx];
-    if (m->side) {
+    if (m->color == 3) {
+        snprintf(buf, len, "ALLE 18 WEISS VOLL, 2121 GAIN %d", m->level);
+    } else if (m->side) {
         snprintf(buf, len, "SEITE %s %d/255", col[m->color], m->level);
     } else {
         snprintf(buf, len, "2121 %s GAIN %d PWM %d", col[m->color], m->level, GAIN_TEST_PWM);
@@ -372,6 +377,7 @@ void leds_get(led_status_t *st)
     st->parallel = s_parallel;
     st->three_stage = s_three_stage;
     st->meas_step = s_meas_idx + 1;
+    st->meas_total = NUM_MEAS;
     leds_meas_label(st->meas_label, sizeof(st->meas_label));
     xSemaphoreGive(s_lock);
 }
