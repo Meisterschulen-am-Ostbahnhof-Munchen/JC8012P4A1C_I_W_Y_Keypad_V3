@@ -1,0 +1,37 @@
+menu "Keypad V3 test"
+    choice KEYPAD_BOARD
+        prompt "Keypad V3 board revision"
+        default KEYPAD_BOARD_ALT
+        help
+            The two revisions swap GPIO45 and GPIO2 (repo JC8012P4A1C_I_W_Y_CAN,
+            pcbs/keypad_v3/README.md). With the wrong choice F1, F2, F7 and F8 (all on
+            OUT0) do not react.
+        config KEYPAD_BOARD_ALT
+            bool "ALT: FFC socket J1 on the keypad (OUT0 = GPIO45, LED data = GPIO2)"
+        config KEYPAD_BOARD_NEU
+            bool "NEU: daughter board (OUT0 = GPIO2, LED data = GPIO45)"
+    endchoice
+
+    choice KEYPAD_LED_WIRING
+        prompt "LED wiring"
+        default KEYPAD_LED_PARALLEL
+        help
+            SERIAL: first ALT board as built, P4 -> 12 x 2121 -> 6 x side view. The 2121
+            shorten 1 bits to ~0.6 us, the side views need >= 0.75 us: random colour errors.
+            PARALLEL ("solution C", reworked ALT board and the new board with R3): side view
+            DIN on the same data line as the first 2121. Frame = side views, 100 us LOW,
+            LED1-3, 100 us LOW, all 12 key LEDs, 300 us LOW. F7/F9 change the gap,
+            F12 while off switches between this 3-stage and the 2-stage frame.
+        config KEYPAD_LED_SERIAL
+            bool "Serial (first ALT board unmodified)"
+        config KEYPAD_LED_PARALLEL
+            bool "Parallel (solution C)"
+    endchoice
+
+    config KEYPAD_DEBOUNCE_SCANS
+        int "Debounce: equal scans in a row before a key changes"
+        range 1 20
+        default 3
+        help
+            One full matrix scan runs every 2 ms, so 3 means about 6 ms.
+endmenu
