@@ -78,6 +78,13 @@ static const meas_step_t s_meas[] = {
 #define NUM_MEAS (int)(sizeof(s_meas) / sizeof(s_meas[0]))
 static int s_meas_idx;
 
+/* Night mode test: lowest usable brightness, all 18 LEDs white. */
+static const uint16_t s_night48[] = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256};
+#define NUM_NIGHT48 (int)(sizeof(s_night48) / sizeof(s_night48[0]))
+/* Tested on the board in a dark room: even down to the lowest step on both types. */
+static int s_night48_idx = 1; /* PWM 2 of 4095 at gain 0 */
+static int s_night24 = 1;     /* side view value 1..16 */
+
 static const uint16_t s_gaps_us[] = {30, 40, 50, 60, 80, 100, 130, 160, 200};
 #define NUM_GAPS (int)(sizeof(s_gaps_us) / sizeof(s_gaps_us[0]))
 
@@ -150,6 +157,7 @@ static void build_bytes(uint8_t *b48, uint8_t *b24)
         case LED_MODE_ONLY48: c = i < NUM_48 ? white : off; break;
         case LED_MODE_ONLY24: c = i >= NUM_48 ? white : off; break;
         case LED_MODE_CTEST: c = i < NUM_48 ? green : red; break;
+        case LED_MODE_NIGHT: c = white; break;
         case LED_MODE_GAIN: {
             const meas_step_t *m = &s_meas[s_meas_idx];
             rgb_on_t col = m->color == 0 ? red : m->color == 1 ? green : m->color == 2 ? blue : white;
@@ -166,12 +174,14 @@ static void build_bytes(uint8_t *b48, uint8_t *b24)
         default: break;
         }
         if (i < NUM_48) {
-            put48(b48 + i * 6, c, s_gain,
-                  s_mode == LED_MODE_CTEST ? CTEST_2121_GREEN
+            put48(b48 + i * 6, c, s_mode == LED_MODE_NIGHT ? 0 : s_gain,
+                  s_mode == LED_MODE_NIGHT   ? s_night48[s_night48_idx]
+                  : s_mode == LED_MODE_CTEST ? CTEST_2121_GREEN
                   : s_mode == LED_MODE_GAIN ? (s_meas[s_meas_idx].color == 3 ? 4095 : GAIN_TEST_PWM)
                                             : pwm);
         } else {
-            int v = s_mode == LED_MODE_CTEST  ? CTEST_SIDE_RED
+            int v = s_mode == LED_MODE_NIGHT  ? s_night24
+                    : s_mode == LED_MODE_CTEST ? CTEST_SIDE_RED
                     : s_mode == LED_MODE_GAIN ? (s_meas[s_meas_idx].color == 3 ? 255 : s_meas[s_meas_idx].level)
                                               : val;
             put24(b24 + (i - NUM_48) * 3, c.r ? v : 0, c.g ? v : 0, c.b ? v : 0);
@@ -317,11 +327,36 @@ void leds_on_key(int f, bool down)
             s_mode = LED_MODE_GAIN;
             break;
         case 6: s_mode = LED_MODE_ONLY24; break;
-        case 7: if (s_gap_idx > 0) s_gap_idx--; break;
-        case 8: s_mode = LED_MODE_CTEST; break;
-        case 9: if (s_gap_idx < NUM_GAPS - 1) s_gap_idx++; break;
-        case 10: if (s_level > 1) s_level--; break;
-        case 11: if (s_level < LEVEL_MAX) s_level++; break;
+        /* In night mode F7/F9 set the side views and F10/F11 the key LEDs. */
+        case 7:
+            if (s_mode == LED_MODE_NIGHT) {
+                if (s_night24 > 1) s_night24--;
+            } else if (s_gap_idx > 0) {
+                s_gap_idx--;
+            }
+            break;
+        case 8: s_mode = LED_MODE_NIGHT; break;
+        case 9:
+            if (s_mode == LED_MODE_NIGHT) {
+                if (s_night24 < 16) s_night24++;
+            } else if (s_gap_idx < NUM_GAPS - 1) {
+                s_gap_idx++;
+            }
+            break;
+        case 10:
+            if (s_mode == LED_MODE_NIGHT) {
+                if (s_night48_idx > 0) s_night48_idx--;
+            } else if (s_level > 1) {
+                s_level--;
+            }
+            break;
+        case 11:
+            if (s_mode == LED_MODE_NIGHT) {
+                if (s_night48_idx < NUM_NIGHT48 - 1) s_night48_idx++;
+            } else if (s_level < LEVEL_MAX) {
+                s_level++;
+            }
+            break;
         case 12:
             /* F12 while already off toggles the parallel frame between 2 and 3 stages */
             if (s_mode == LED_MODE_OFF) {
@@ -337,6 +372,9 @@ void leds_on_key(int f, bool down)
             leds_meas_label(lbl, sizeof(lbl));
             ESP_LOGI(TAG, "current test step %d/%d: %s", s_meas_idx + 1, NUM_MEAS, lbl);
         }
+        if (s_mode == LED_MODE_NIGHT) {
+            ESP_LOGI(TAG, "night: 2121 gain 0 PWM %u/4095, side view %d/255", s_night48[s_night48_idx], s_night24);
+        }
         ESP_LOGI(TAG, "mode %s, gain %d, 2121 PWM %d/4095, side view %d/255, gap %u us (%s)", leds_mode_name(s_mode),
                  s_gain, s_level * PWM48_PER_LEVEL, s_level * PWM24_PER_LEVEL, s_gaps_us[s_gap_idx],
                  s_parallel ? "parallel" : "serial, gap unused");
@@ -347,7 +385,7 @@ void leds_on_key(int f, bool down)
 
 const char *leds_mode_name(led_mode_t m)
 {
-    static const char *names[] = {"AUS", "LAUFLICHT", "ROT", "GRUEN", "BLAU", "NUR 2121", "NUR SEITE", "TASTE=LED", "C-TEST", "STROM"};
+    static const char *names[] = {"AUS", "LAUFLICHT", "ROT", "GRUEN", "BLAU", "NUR 2121", "NUR SEITE", "TASTE=LED", "C-TEST", "NACHT", "STROM"};
     return m < sizeof(names) / sizeof(names[0]) ? names[m] : "?";
 }
 
@@ -369,8 +407,10 @@ void leds_get(led_status_t *st)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     st->mode = s_mode;
     st->gain = s_gain;
-    st->pwm48 = s_mode == LED_MODE_GAIN ? GAIN_TEST_PWM : s_level * PWM48_PER_LEVEL;
-    st->val24 = s_level * PWM24_PER_LEVEL;
+    st->pwm48 = s_mode == LED_MODE_NIGHT  ? s_night48[s_night48_idx]
+                : s_mode == LED_MODE_GAIN ? GAIN_TEST_PWM
+                                          : s_level * PWM48_PER_LEVEL;
+    st->val24 = s_mode == LED_MODE_NIGHT ? s_night24 : s_level * PWM24_PER_LEVEL;
     st->chase_idx = s_chase_idx;
     st->change = s_change;
     st->gap_us = s_gaps_us[s_gap_idx];

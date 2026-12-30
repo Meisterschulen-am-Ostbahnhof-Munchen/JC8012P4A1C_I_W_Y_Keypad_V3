@@ -52,6 +52,15 @@ bei Gain 7, ca. 0,45 A), F6 nur
 Mitte, F7/F9 Pause −/+, F8 C-Test (Mitte rot, Tasten grün), F10/F11 Helligkeit −/+,
 F12 aus, F12 bei „aus“ wechselt zwischen 3- und 2-stufigem Rahmen.
 
+**Nachtmodus (F8):** alle 18 weiß, F10/F11 stellen die Tasten-LEDs (Gain 0, PWM 1–256),
+F7/F9 die Side Views (1–16 von 255). Im dunklen Raum geprüft: Auch die kleinsten Stufen
+(Gain 0 mit PWM 1–2, Side View 1) leuchten bei allen LEDs gleichmäßig.
+
+**Strom an J2** (Nennstrom 1 A), gemessen: Ruhestrom 6,5 mA; 2121 pro Farbe bei voller
+PWM etwa 1,2 mA × (Gain + 1) plus ca. 1 mA Grundlast pro leuchtender Farbe; Side View
+ca. 4,9 mA pro Farbe bei 255. Alle 18 voll weiß bei Gain 7: 0,49 A (Gain 15 hochgerechnet
+ca. 0,85 A).
+
 Die Helligkeit ist für den Test begrenzt (2121 PWM ≤ 256/4095, Side View ≤ 16/255),
 weil Stecker J2 und Kabel noch nicht für den vollen Strom geprüft sind.
 

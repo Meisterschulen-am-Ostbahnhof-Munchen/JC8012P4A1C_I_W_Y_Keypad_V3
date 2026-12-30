@@ -14,6 +14,7 @@ typedef enum {
     LED_MODE_ONLY24, /* centre strip (side view) white */
     LED_MODE_KEYS,   /* a held key lights its own LED (not on a key at the moment) */
     LED_MODE_CTEST,  /* solution C check: side views red 0x40, 2121 green PWM 64 */
+    LED_MODE_NIGHT,  /* night test: all white, 2121 gain 0 + low PWM (F10/F11), side views 1..16 (F7/F9) */
     LED_MODE_GAIN,   /* current measurement: one colour of one LED type at a time (F5 again -> next) */
 } led_mode_t;
 

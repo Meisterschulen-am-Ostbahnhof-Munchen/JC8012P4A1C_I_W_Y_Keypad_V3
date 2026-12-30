@@ -16,7 +16,7 @@
  *
  * The keys also drive the LED chain test (leds.c, needs 5 V at J2): F1 chase, F2/F3/F4
  * red/green/blue, F5 current test (each press: next colour / gain / side view value, 19 steps, the last one all 18 LEDs full white at gain 7), F6 only centre strip, F7/F9 gap -/+ (parallel wiring),
- * F8 C-test colours (side views red, key LEDs green), F10/F11 brightness -/+, F12 off
+ * F8 night test (all white; F10/F11 key LED PWM at gain 0, F7/F9 side view value), F10/F11 brightness -/+, F12 off
  * (F12 again while off: 2-stage / 3-stage frame). Brightness is capped low.
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -336,21 +336,24 @@ static void draw_screen(void)
     led_status_t ls;
     leds_get(&ls);
     static const char *help[12] = {"F1  LAUFLICHT", "F2  ROT", "F3  GRUEN", "F4  BLAU", "F5  STROM/GAIN",
-                                   "F6  NUR SEITE", "F7  PAUSE -", "F8  C-TEST", "F9  PAUSE +",
+                                   "F6  NUR SEITE", "F7  PAUSE -", "F8  NACHT", "F9  PAUSE +",
                                    "F10 HELL -", "F11 HELL +", "F12 AUS/2-3ST"};
     static const led_mode_t help_mode[12] = {LED_MODE_CHASE, LED_MODE_RED, LED_MODE_GREEN, LED_MODE_BLUE,
-                                             LED_MODE_GAIN, LED_MODE_ONLY24, -1, LED_MODE_CTEST, -1, -1, -1,
+                                             LED_MODE_GAIN, LED_MODE_ONLY24, -1, LED_MODE_NIGHT, -1, -1, -1,
                                              LED_MODE_OFF};
     draw_text(548, TILE_TOP - 22, 2, COL_DIM, "LED-TEST");
     for (int i = 0; i < 12; i++) {
         draw_text(548, TILE_TOP + 8 + i * 48, 2, help_mode[i] == ls.mode ? COL_PRESSED : COL_TEXT, help[i]);
     }
-    int bx = ls.mode == LED_MODE_GAIN
+    int bx = ls.mode == LED_MODE_NIGHT
+                 ? draw_textf(30, 772, 2, COL_PRESSED, "NACHT: TASTEN GAIN 0 PWM %d/4095 (F10/F11)  MITTE %d/255 (F7/F9)",
+                              ls.pwm48, ls.val24)
+             : ls.mode == LED_MODE_GAIN
                  ? draw_textf(30, 772, 2, COL_PRESSED, "STROMMESSUNG %d/%d: %s", ls.meas_step, ls.meas_total, ls.meas_label)
                  : draw_textf(30, 772, 2, COL_TEXT, "LED %s  GAIN %d  2121 PWM %d/4095  SEITE %d/255",
                               leds_mode_name(ls.mode), ls.gain, ls.pwm48, ls.val24);
     draw_textf(548, TILE_TOP + 8 + 7 * 48 + 22, 2, COL_PRESSED, ls.parallel ? "PAUSE %d US %s" : "SERIELL", ls.gap_us,
-               ls.three_stage ? "3-STUFIG" : "2-STUFIG");
+               ls.three_stage ? "3ST" : "2ST");
     if (ls.mode == LED_MODE_CHASE) {
         int f = ls.chase_idx < 6 ? ls.chase_idx + 7 : 12 - ls.chase_idx;
         if (ls.chase_idx < 12) {
