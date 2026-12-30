@@ -15,7 +15,7 @@
  * Every accepted press/release is logged with OUT/IN and GPIOs.
  *
  * The keys also drive the LED chain test (leds.c, needs 5 V at J2): F1 chase, F2/F3/F4
- * red/green/blue, F5 only key LEDs, F6 only centre strip, F7/F9 gap -/+ (parallel wiring),
+ * red/green/blue, F5 current test (key LEDs red, PWM 256, gain 0/1/7/15 per press), F6 only centre strip, F7/F9 gap -/+ (parallel wiring),
  * F8 C-test colours (side views red, key LEDs green), F10/F11 brightness -/+, F12 off
  * (F12 again while off: 2-stage / 3-stage frame). Brightness is capped low.
  *
@@ -335,11 +335,11 @@ static void draw_screen(void)
     /* LED test: key help in the middle column, status at the bottom */
     led_status_t ls;
     leds_get(&ls);
-    static const char *help[12] = {"F1  LAUFLICHT", "F2  ROT", "F3  GRUEN", "F4  BLAU", "F5  NUR 2121",
+    static const char *help[12] = {"F1  LAUFLICHT", "F2  ROT", "F3  GRUEN", "F4  BLAU", "F5  STROM/GAIN",
                                    "F6  NUR SEITE", "F7  PAUSE -", "F8  C-TEST", "F9  PAUSE +",
                                    "F10 HELL -", "F11 HELL +", "F12 AUS/2-3ST"};
     static const led_mode_t help_mode[12] = {LED_MODE_CHASE, LED_MODE_RED, LED_MODE_GREEN, LED_MODE_BLUE,
-                                             LED_MODE_ONLY48, LED_MODE_ONLY24, -1, LED_MODE_CTEST, -1, -1, -1,
+                                             LED_MODE_GAIN, LED_MODE_ONLY24, -1, LED_MODE_CTEST, -1, -1, -1,
                                              LED_MODE_OFF};
     draw_text(548, TILE_TOP - 22, 2, COL_DIM, "LED-TEST");
     for (int i = 0; i < 12; i++) {

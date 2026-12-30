@@ -46,7 +46,8 @@ Datenleitung wie die erste 2121. Rahmen:
 Gemessenes Fenster für die Pause: 50–160 µs (bei 40 µs setzt die erste 2121 nicht
 zurück, bei 200 µs setzen die hinteren Side Views schon zurück).
 
-Tasten im LED-Test: F1 Lauflicht, F2/F3/F4 rot/grün/blau, F5 nur Tasten-LEDs, F6 nur
+Tasten im LED-Test: F1 Lauflicht, F2/F3/F4 rot/grün/blau, F5 Strommessung (Tasten-LEDs rot, PWM 256,
+jeder Druck nächster Gain 0/1/7/15), F6 nur
 Mitte, F7/F9 Pause −/+, F8 C-Test (Mitte rot, Tasten grün), F10/F11 Helligkeit −/+,
 F12 aus, F12 bei „aus“ wechselt zwischen 3- und 2-stufigem Rahmen.
 

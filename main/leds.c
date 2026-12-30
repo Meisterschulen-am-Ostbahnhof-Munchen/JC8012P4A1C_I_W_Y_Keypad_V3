@@ -61,6 +61,9 @@ static const char *TAG = "leds";
 #define CHASE_MS 400
 #define CTEST_SIDE_RED 0x40
 #define CTEST_2121_GREEN 64
+#define GAIN_TEST_PWM 256
+static const int s_gain_steps[] = {0, 1, 7, 15};
+static int s_gain_step;
 
 static const uint16_t s_gaps_us[] = {30, 40, 50, 60, 80, 100, 130, 160, 200};
 #define NUM_GAPS (int)(sizeof(s_gaps_us) / sizeof(s_gaps_us[0]))
@@ -134,6 +137,7 @@ static void build_bytes(uint8_t *b48, uint8_t *b24)
         case LED_MODE_ONLY48: c = i < NUM_48 ? white : off; break;
         case LED_MODE_ONLY24: c = i >= NUM_48 ? white : off; break;
         case LED_MODE_CTEST: c = i < NUM_48 ? green : red; break;
+        case LED_MODE_GAIN: c = i < NUM_48 ? red : off; break;
         case LED_MODE_KEYS:
             for (int f = 1; f <= 12; f++) {
                 if ((s_held_mask & (1u << f)) && led_index_of_key(f) == i) {
@@ -144,7 +148,8 @@ static void build_bytes(uint8_t *b48, uint8_t *b24)
         default: break;
         }
         if (i < NUM_48) {
-            put48(b48 + i * 6, c, s_gain, s_mode == LED_MODE_CTEST ? CTEST_2121_GREEN : pwm);
+            put48(b48 + i * 6, c, s_gain,
+                  s_mode == LED_MODE_CTEST ? CTEST_2121_GREEN : s_mode == LED_MODE_GAIN ? GAIN_TEST_PWM : pwm);
         } else {
             int v = s_mode == LED_MODE_CTEST ? CTEST_SIDE_RED : val;
             put24(b24 + (i - NUM_48) * 3, c.r ? v : 0, c.g ? v : 0, c.b ? v : 0);
@@ -278,12 +283,17 @@ void leds_on_key(int f, bool down)
     }
     if (down) {
         s_force_send = true;
+        led_mode_t before = s_mode;
         switch (f) {
         case 1: s_mode = LED_MODE_CHASE; s_chase_idx = 0; s_chase_restart = true; break;
         case 2: s_mode = LED_MODE_RED; break;
         case 3: s_mode = LED_MODE_GREEN; break;
         case 4: s_mode = LED_MODE_BLUE; break;
-        case 5: s_mode = LED_MODE_ONLY48; break;
+        case 5:
+            /* F5: current measurement, each press -> next gain 0/1/7/15 */
+            s_gain_step = s_mode == LED_MODE_GAIN ? (s_gain_step + 1) % 4 : 0;
+            s_mode = LED_MODE_GAIN;
+            break;
         case 6: s_mode = LED_MODE_ONLY24; break;
         case 7: if (s_gap_idx > 0) s_gap_idx--; break;
         case 8: s_mode = LED_MODE_CTEST; break;
@@ -298,6 +308,7 @@ void leds_on_key(int f, bool down)
             s_mode = LED_MODE_OFF;
             break;
         }
+        s_gain = s_mode == LED_MODE_GAIN ? s_gain_steps[s_gain_step] : (before == LED_MODE_GAIN ? 1 : s_gain);
         ESP_LOGI(TAG, "mode %s, gain %d, 2121 PWM %d/4095, side view %d/255, gap %u us (%s)", leds_mode_name(s_mode),
                  s_gain, s_level * PWM48_PER_LEVEL, s_level * PWM24_PER_LEVEL, s_gaps_us[s_gap_idx],
                  s_parallel ? "parallel" : "serial, gap unused");
@@ -308,7 +319,7 @@ void leds_on_key(int f, bool down)
 
 const char *leds_mode_name(led_mode_t m)
 {
-    static const char *names[] = {"AUS", "LAUFLICHT", "ROT", "GRUEN", "BLAU", "NUR 2121", "NUR SEITE", "TASTE=LED", "C-TEST"};
+    static const char *names[] = {"AUS", "LAUFLICHT", "ROT", "GRUEN", "BLAU", "NUR 2121", "NUR SEITE", "TASTE=LED", "C-TEST", "STROM"};
     return m < sizeof(names) / sizeof(names[0]) ? names[m] : "?";
 }
 
@@ -317,7 +328,7 @@ void leds_get(led_status_t *st)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     st->mode = s_mode;
     st->gain = s_gain;
-    st->pwm48 = s_level * PWM48_PER_LEVEL;
+    st->pwm48 = s_mode == LED_MODE_GAIN ? GAIN_TEST_PWM : s_level * PWM48_PER_LEVEL;
     st->val24 = s_level * PWM24_PER_LEVEL;
     st->chase_idx = s_chase_idx;
     st->change = s_change;
